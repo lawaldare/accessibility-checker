@@ -1,0 +1,41 @@
+    <article class="issue" [attr.data-severity]="first.severity">
+      <button type="button" class="issue-head" [attr.aria-expanded]="isOpen()"
+              (click)="isOpen.set(!isOpen())">
+        <span class="badge" [class]="'badge badge-' + first.severity">{{ first.severity }}</span>
+        <span class="head-text">
+          <span class="title">{{ title }} <span class="count">×{{ issues.length }}</span></span>
+          <span class="sub">{{ category }} · {{ first.wcag }}</span>
+        </span>
+        <span class="chevron" [class.open]="isOpen()" aria-hidden="true">▾</span>
+      </button>
+
+      <div *ngIf="isOpen()" class="issue-body">
+        <p class="description">{{ first.description }}</p>
+
+        <h4>Found on the page ({{ issues.length }})</h4>
+        <ul class="evidence-list">
+          <li *ngFor="let issue of shown">
+            <pre class="evidence"><code>{{ issue.evidence }}</code></pre>
+          </li>
+        </ul>
+        <p *ngIf="issues.length > shown.length" class="more">
+          …and {{ issues.length - shown.length }} more like these.
+        </p>
+
+        <h4>Suggested fix</h4>
+        <div class="tabs" role="group" [attr.aria-label]="'Fix format for ' + title">
+          <button type="button" [attr.aria-pressed]="tab() === 'angular'"
+                  [class.active]="tab() === 'angular'" (click)="tab.set('angular')">Angular</button>
+          <button type="button" [attr.aria-pressed]="tab() === 'html'"
+                  [class.active]="tab() === 'html'" (click)="tab.set('html')">HTML</button>
+        </div>
+        <div class="fix-wrap">
+          <pre class="fix"><code>{{ tab() === 'html' ? first.htmlFix : first.angularFix }}</code></pre>
+          <button type="button" class="copy" (click)="copyFix()"
+                  [attr.aria-label]="'Copy ' + tab() + ' fix for ' + title">
+            {{ copied() ? '✓' : '⧉' }}<span class="visually-hidden">{{ copied() ? 'Copied' : 'Copy' }}</span>
+          </button>
+        </div>
+      </div>
+    </article>
+  

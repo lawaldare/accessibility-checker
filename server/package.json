@@ -1,0 +1,1 @@
+{"dependencies":{"playwright":"^1.55.0"},"description":"Optional local Playwright render server so SPA audits do not rely on Microlink.","name":"accessibility-checker-render-server","private":true,"scripts":{"install-browser":"playwright install chromium","start":"node render-server.mjs"},"type":"module","version":"0.1.0"}

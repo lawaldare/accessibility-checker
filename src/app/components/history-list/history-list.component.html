@@ -1,0 +1,36 @@
+    <section *ngIf="history.length" class="card" aria-labelledby="history-heading">
+      <h2 id="history-heading">🕘 Past audits</h2>
+      <ul>
+        <li *ngFor="let entry of history">
+          <span class="score-circle" [attr.data-band]="band(entry.score)" role="img"
+                [attr.aria-label]="'Score ' + entry.score + ' out of 100'">
+            {{ entry.score }}
+          </span>
+          <div class="meta">
+            <button type="button" class="title" (click)="open.emit(entry)"
+                    [attr.aria-current]="entry.id === activeId ? 'true' : null">
+              {{ entry.source }}
+            </button>
+            <span class="sub">
+              {{ entry.source }} · {{ methodLabel(entry) }}<ng-container *ngIf="entry.frameworkDetected"> · {{ entry.frameworkDetected }}</ng-container>
+              · {{ count(entry, 'critical') }} critical, {{ count(entry, 'serious') }} serious,
+              {{ count(entry, 'warning') }} warnings · {{ entry.auditedAt | date: 'mediumDate' }}
+            </span>
+          </div>
+          <div class="actions" *ngIf="confirmingId() !== entry.id">
+            <button type="button" *ngIf="isUrl(entry)" class="icon"
+                    [attr.aria-label]="'Re-run audit of ' + entry.source"
+                    (click)="rerun.emit(entry)">↻</button>
+            <button type="button" class="icon"
+                    [attr.aria-label]="'Delete audit of ' + entry.source"
+                    (click)="confirmingId.set(entry.id)">🗑</button>
+          </div>
+          <div class="actions confirm" *ngIf="confirmingId() === entry.id">
+            <button type="button" class="danger solid"
+                    (click)="remove.emit(entry.id); confirmingId.set(null)">Delete</button>
+            <button type="button" (click)="confirmingId.set(null)">Keep</button>
+          </div>
+        </li>
+      </ul>
+    </section>
+  

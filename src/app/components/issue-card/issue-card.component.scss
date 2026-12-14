@@ -1,0 +1,43 @@
+    .issue { border: 1px solid var(--border); border-left: 4px solid var(--border);
+      border-radius: 0 var(--radius) var(--radius) 0; background: var(--surface); }
+    .issue[data-severity='critical'] { border-left-color: var(--critical); }
+    .issue[data-severity='serious'] { border-left-color: var(--serious); }
+    .issue[data-severity='warning'] { border-left-color: var(--warning); }
+    .issue-head { font: inherit; cursor: pointer; width: 100%; display: flex;
+      gap: .6rem; align-items: flex-start; text-align: left; background: none;
+      border: 0; color: var(--text); padding: 1rem 1.1rem; min-height: 2.75rem; }
+    .badge { text-transform: capitalize; font-size: .75rem; font-weight: 700;
+      padding: .15rem .5rem; border-radius: 4px; flex: none; margin-top: .15rem; }
+    .badge-critical { background: var(--critical-bg); color: var(--critical-text); }
+    .badge-serious { background: var(--serious-bg); color: var(--serious-text); }
+    .badge-warning { background: var(--warning-bg); color: var(--warning-text); }
+    .head-text { flex: 1; display: flex; flex-direction: column; gap: .15rem; min-width: 0; }
+    .title { font-weight: 700; }
+    .count { color: var(--muted); font-weight: 400; }
+    .sub { color: var(--muted); font-size: .88rem; }
+    .chevron { font-size: 1.1rem; transition: transform .2s ease; }
+    .chevron.open { transform: rotate(180deg); }
+    .issue-body { padding: 0 1.1rem 1.1rem; }
+    .description { margin: 0 0 1rem; }
+    h4 { text-transform: uppercase; font-size: .88rem; color: var(--muted);
+      margin: 1rem 0 .5rem; letter-spacing: .04em; }
+    .evidence-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem;
+      grid-template-columns: minmax(0, 1fr); }
+    .evidence-list > li { min-width: 0; }
+    pre { overflow-x: auto; border-radius: 4px; font-size: 13px; padding: .6rem .8rem; margin: 0; }
+    pre.evidence { background: var(--surface-muted); color: var(--text); white-space: nowrap; }
+    .more { color: var(--muted); font-size: .9rem; }
+    .tabs { display: inline-flex; gap: .4rem; margin-bottom: .6rem; }
+    .tabs button { font: inherit; cursor: pointer; font-weight: 700; font-size: .9rem;
+      border: 1px solid var(--border); background: var(--surface); color: var(--muted);
+      border-radius: 999px; padding: .3rem .9rem; min-height: 2.25rem; }
+    .tabs button.active { background: var(--text); color: var(--bg); border-color: var(--text); }
+    .fix-wrap { position: relative; }
+    pre.fix { background: var(--code-bg); color: var(--code-text); border-radius: 6px;
+      padding: .8rem 3rem .8rem 1rem; }
+    .copy { position: absolute; top: .5rem; right: .5rem; font: inherit; cursor: pointer;
+      background: var(--surface-muted); color: var(--text); border: 0; border-radius: 6px;
+      width: 2rem; height: 2rem; }
+    .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden;
+      clip: rect(0 0 0 0); white-space: nowrap; }
+  

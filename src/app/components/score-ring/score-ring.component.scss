@@ -1,0 +1,11 @@
+    .ring-wrap { position: relative; width: 112px; height: 112px; flex: none; }
+    .ring { width: 100%; height: 100%; transform: rotate(-90deg); }
+    circle { fill: none; stroke-width: 11; }
+    .track { stroke: var(--surface-muted); }
+    .value { stroke-linecap: round; transition: stroke-dashoffset .6s ease; }
+    .centre { position: absolute; inset: 0; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; line-height: 1.1; }
+    .centre strong { font-size: 1.9rem; }
+    .centre span { color: var(--muted); font-size: .85rem; }
+    .centre .grade { font-weight: 700; text-transform: uppercase; font-size: .75rem; letter-spacing: .05em; margin-top: .15rem; }
+  

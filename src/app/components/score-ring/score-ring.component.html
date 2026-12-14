@@ -1,0 +1,14 @@
+    <div class="ring-wrap" role="img"
+         [attr.aria-label]="'Accessibility score ' + score + ' out of 100, grade ' + grade">
+      <svg viewBox="0 0 112 112" class="ring" aria-hidden="true">
+        <circle cx="56" cy="56" r="44" class="track" />
+        <circle cx="56" cy="56" r="44" class="value" [attr.stroke]="colour"
+          [attr.stroke-dasharray]="circumference"
+          [attr.stroke-dashoffset]="offset" />
+      </svg>
+      <div class="centre">
+        <strong>{{ score }}</strong>
+        <span class="grade">Grade {{ grade }}</span>
+      </div>
+    </div>
+  

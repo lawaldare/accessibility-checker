@@ -1,0 +1,15 @@
+    .card { background: var(--surface); border-radius: var(--radius); padding: 16px; }
+    @media (min-width: 640px) { .card { padding: 24px; } }
+    h2 { margin: 0 0 .5rem; font-size: 1.35rem; }
+    .muted { color: var(--muted); margin-top: 0; }
+    ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .4rem;
+      grid-template-columns: minmax(0, 1fr); }
+    ul > li { min-width: 0; }
+    label { display: flex; gap: .65rem; align-items: flex-start; cursor: pointer;
+      padding: .55rem .7rem; border-radius: 8px; }
+    label:hover { background: var(--surface-muted); }
+    label.done strong { text-decoration: line-through; opacity: .6; }
+    .detail { display: block; color: var(--muted); font-size: .9rem; margin-top: .15rem; }
+    input[type='checkbox'] { width: 1.25rem; height: 1.25rem; flex: none;
+      margin-top: .15rem; accent-color: var(--accent); }
+  

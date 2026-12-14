@@ -1,0 +1,29 @@
+    .card { background: var(--surface); border-radius: var(--radius); padding: 16px; }
+    @media (min-width: 640px) { .card { padding: 24px; } }
+    h2 { margin: 0; font-size: 1.35rem; }
+    ul { list-style: none; margin: 1rem 0 0; padding: 0; display: grid; gap: .6rem;
+      grid-template-columns: minmax(0, 1fr); }
+    ul > li { min-width: 0; }
+    li { display: flex; gap: .9rem; align-items: center; }
+    .score-circle { width: 44px; height: 44px; flex: none; border-radius: 50%;
+      display: grid; place-items: center; font-weight: 700;
+      border: 3px solid var(--border); background: var(--surface); }
+    .score-circle[data-band='good'] { border-color: var(--passed); color: var(--passed-text); background: var(--passed-bg); }
+    .score-circle[data-band='ok'] { border-color: var(--serious); color: var(--serious-text); background: var(--serious-bg); }
+    .score-circle[data-band='poor'] { border-color: var(--critical); color: var(--critical-text); background: var(--critical-bg); }
+    .meta { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+    .title { font: inherit; cursor: pointer; background: none; border: 0; padding: 0;
+      text-align: left; font-weight: 700; color: var(--accent-hover, var(--accent));
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .title:hover { text-decoration: underline; }
+    .sub { color: var(--muted); font-size: .88rem; overflow: hidden;
+      text-overflow: ellipsis; white-space: nowrap; }
+    .actions { display: flex; gap: .45rem; align-items: center; flex: none; }
+    button { font: inherit; cursor: pointer; }
+    .icon { width: 2.75rem; height: 2.75rem; border: 0; background: none;
+      color: var(--muted); border-radius: 8px; font-size: 1.05rem; }
+    .icon:hover { background: var(--surface-muted); color: var(--text); }
+    .confirm button { border: 2px solid var(--border-strong); background: var(--surface);
+      color: var(--text); border-radius: 8px; padding: .4rem .85rem; font-weight: 700; }
+    .confirm .danger.solid { background: var(--critical); border-color: var(--critical); color: #fff; }
+  

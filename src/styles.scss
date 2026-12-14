@@ -1,0 +1,71 @@
+/* Theme tokens matching the in-app Accessibility Checker Space:
+   GOV.UK-style palette, Atkinson Hyperlegible + IBM Plex Mono. */
+:root {
+  --bg: #f3f2f1;
+  --surface: #ffffff;
+  --surface-muted: #eceae8;
+  --text: #0b0c0c;
+  --muted: #454a4d;
+  --border: #b1b4b6;
+  --border-strong: #0b0c0c;
+  --accent: #1d70b8;
+  --accent-hover: #003078;
+  --accent-strong: #003078;
+  --on-accent: #ffffff;
+  --focus: #ffdd00;
+  --critical-bg: #fbeae7; --critical-text: #aa2a16; --critical: #aa2a16;
+  --serious-bg: #fdf3e0; --serious-text: #8a5a00; --serious: #8a5a00;
+  --warning-bg: #eceff1; --warning-text: #505a5f; --warning: #505a5f;
+  --passed-bg: #e6f4ec; --passed-text: #00703c; --passed: #00703c;
+  --code-bg: #0d1117; --code-text: #e6edf3;
+  --radius: 10px;
+  color-scheme: light dark;
+}
+:root[data-theme='dark'] {
+  --bg: #0d1117;
+  --surface: #161b22;
+  --surface-muted: #1f2630;
+  --text: #f0f3f6;
+  --muted: #b6bfc9;
+  --border: #3d444d;
+  --border-strong: #f3f2f1;
+  --accent: #58a6ff;
+  --accent-hover: #79b8ff;
+  --accent-strong: #79b8ff;
+  --on-accent: #04101f;
+  --critical-bg: #3a1d17; --critical-text: #ff9d8a;
+  --serious-bg: #38300f; --serious-text: #ffcf7d;
+  --warning-bg: #262d36; --warning-text: #c3ccd4;
+  --passed-bg: #123324; --passed-text: #7ee2a8;
+  --code-bg: #010409; --code-text: #e6edf3;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --bg: #0d1117; --surface: #161b22; --surface-muted: #1f2630;
+    --text: #f0f3f6; --muted: #b6bfc9; --border: #3d444d;
+    --border-strong: #f3f2f1; --accent: #58a6ff; --accent-hover: #79b8ff;
+    --critical-bg: #3a1d17; --critical-text: #ff9d8a;
+    --serious-bg: #38300f; --serious-text: #ffcf7d;
+    --warning-bg: #262d36; --warning-text: #c3ccd4;
+    --passed-bg: #123324; --passed-text: #7ee2a8;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  font-family: 'Atkinson Hyperlegible', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.5;
+}
+code, pre, .mono { font-family: 'IBM Plex Mono', ui-monospace, monospace; }
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 5px var(--text);
+}
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; }
+}

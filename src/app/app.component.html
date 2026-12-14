@@ -1,0 +1,133 @@
+    <a class="skip-link" href="#main">Skip to main content</a>
+    <div class="page">
+      <header>
+        <p class="eyebrow">♿ ACCESSIBILITY CHECKER</p>
+        <h1>Check any website — SPAs included</h1>
+        <p class="lede">
+          Paste a URL and the page is loaded in a real browser, checked after JavaScript runs, and reported in plain English with the exact code fix — HTML and Angular. Built for the way you work: component by component.
+        </p>
+      </header>
+
+      <main id="main" tabindex="-1">
+        <app-audit-form [loading]="loading()" [error]="error()"
+          (auditUrl)="auditUrl($event)" (auditPaste)="auditPasted($event)"
+          (validationError)="error.set($event)" />
+
+        <section *ngIf="result() as result" class="card report" aria-labelledby="results-heading">
+          <div class="report-head">
+            <app-score-ring [score]="result.score" />
+            <div class="report-meta">
+              <h2 id="results-heading">{{ result.source }}</h2>
+              <p class="source mono">{{ result.source }}</p>
+              <p class="muted">
+                {{ methodLabel() }}<span *ngIf="result.frameworkDetected"> · {{ result.frameworkDetected }} detected</span>
+                · {{ result.auditedAt | date: 'mediumDate' }}, {{ result.auditedAt | date: 'shortTime' }}
+              </p>
+              <div class="severity-chips">
+                <span class="sev-chip chip-critical">{{ countFor('critical') }} critical</span>
+                <span class="sev-chip chip-serious">{{ countFor('serious') }} serious</span>
+                <span class="sev-chip chip-warning">{{ countFor('warning') }} warning</span>
+                <span class="sev-chip chip-passed">{{ result.passedChecks }} checks passed</span>
+              </div>
+            </div>
+          </div>
+
+          <p *ngIf="result.stats" class="muted stats-line">
+            Inspected {{ result.stats.elements }} elements ·
+            {{ result.stats.headings }} headings ·
+            {{ result.stats.images }} images ·
+            {{ result.stats.links }} links ·
+            {{ result.stats.buttons }} buttons ·
+            {{ result.stats.formFields }} form fields.
+            Score is indicative, weighted by severity.
+          </p>
+
+          <ul class="coverage">
+            <li>ⓘ Contrast is checked where text and background colours are declared together (inline styles and CSS rules). Text over images or gradients needs a manual check.</li>
+            <li>ⓘ {{ methodNote() }}</li>
+            <li>ⓘ One page or view per audit — SPA routes are not crawled.</li>
+          </ul>
+
+          <div class="export-row">
+            <button type="button" (click)="copyMarkdown()">
+              {{ copiedMarkdown() ? '✓ Copied' : '⧉ Copy report (Markdown)' }}
+            </button>
+            <button type="button" (click)="downloadMarkdown()">⬇ Download .md</button>
+          </div>
+
+          <ng-container *ngIf="result.issues.length; else noIssues">
+            <div class="filters">
+              <div class="filter-pills" role="group" aria-label="Filter by severity">
+                <button type="button" *ngFor="let f of filters" class="pill"
+                        [class.active]="filter() === f"
+                        [attr.aria-pressed]="filter() === f" (click)="filter.set(f)">
+                  {{ f === 'all' ? 'All issues' : (f | titlecase) }}
+                </button>
+              </div>
+              <label class="visually-hidden" for="category">Filter by category</label>
+              <select id="category" [ngModel]="category()" (ngModelChange)="category.set($event)" name="category">
+                <option value="all">All categories</option>
+                <option *ngFor="let c of presentCategories()" [value]="c">{{ c }}</option>
+              </select>
+            </div>
+            <p class="muted showing" aria-live="polite">
+              Showing {{ groupedIssues().length }} of {{ totalGroups() }} issue types
+            </p>
+            <p *ngIf="groupedIssues().length === 0" class="muted">No issues match this filter.</p>
+            <div class="issues">
+              <app-issue-card *ngFor="let group of groupedIssues(); let i = index"
+                              [issues]="group.issues" [open]="i === 0" />
+            </div>
+          </ng-container>
+          <ng-template #noIssues>
+            <div class="clean">
+              <p class="clean-icon" aria-hidden="true">✓</p>
+              <h3>No automated issues found</h3>
+              <p>Every rule that applied passed. That is a strong start — now do the manual keyboard and screen-reader checks below, because automation only catches part of WCAG.</p>
+            </div>
+          </ng-template>
+
+          <div *ngIf="passedList().length" class="passed-section">
+            <h3>Passed checks ({{ passedList().length }})</h3>
+            <ul>
+              <li *ngFor="let label of passedList()"><span aria-hidden="true">✓</span> {{ label }}</li>
+            </ul>
+          </div>
+        </section>
+
+        <section *ngIf="!result()" class="card" aria-labelledby="checked-heading">
+          <h2 id="checked-heading">What gets checked</h2>
+          <p class="muted">Around 35 rules mapped to WCAG 2.2, each with evidence from the page itself — no generic warnings.</p>
+          <div class="grid">
+            <div class="grid-item" *ngFor="let item of checkGrid">
+              <span class="icon-tile">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="item.icon" /></svg>
+              </span>
+              <span>
+                <strong>{{ item.name }}</strong>
+                <span class="grid-blurb">{{ item.blurb }}</span>
+              </span>
+            </div>
+          </div>
+          <ol class="steps">
+            <li><strong>1. Render.</strong> The URL loads in a browser (via Microlink) so Angular/React/Vue content exists before checking.</li>
+            <li><strong>2. Audit.</strong> The rendered DOM and its CSS are checked rule by rule, with the offending element quoted as evidence.</li>
+            <li><strong>3. Fix.</strong> Each issue explains who it affects and gives HTML + Angular code.</li>
+          </ol>
+        </section>
+
+        <app-manual-checks />
+
+        <app-history-list [history]="history()" [activeId]="result()?.id ?? null"
+          (open)="openHistory($event)"
+          (rerun)="auditUrl($event.source)"
+          (remove)="removeHistory($event)" />
+      </main>
+
+      <footer>
+        <p>
+          Structured as an Angular app — <span class="mono">app-root › app-audit-form · app-report › app-issue-card · app-history</span> with an injectable audit service. Automated checks catch only part of WCAG; pair every report with the manual checks above.
+        </p>
+      </footer>
+    </div>
+  

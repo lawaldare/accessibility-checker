@@ -1,0 +1,66 @@
+    <section class="card" aria-labelledby="audit-heading">
+      <h2 id="audit-heading" class="visually-hidden">Run an accessibility audit</h2>
+
+      <div class="segmented" role="group" aria-label="What to check">
+        <button type="button" [attr.aria-pressed]="mode() === 'url'"
+                [class.active]="mode() === 'url'" (click)="mode.set('url')">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.7 3.8 9S14.5 18.4 12 21c-2.5-2.6-3.8-5.7-3.8-9S9.5 5.6 12 3z"/></svg>
+          Website URL
+        </button>
+        <button type="button" [attr.aria-pressed]="mode() === 'paste'"
+                [class.active]="mode() === 'paste'" (click)="mode.set('paste')">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6l-5 6 5 6M16 6l5 6-5 6"/></svg>
+          Paste HTML
+        </button>
+      </div>
+
+      <form *ngIf="mode() === 'url'" (ngSubmit)="submitUrl()">
+        <label for="url">Website address</label>
+        <p class="hint" id="url-hint">
+          Static site or SPA — the page is loaded in a real browser and checked
+          after JavaScript runs, so Angular, React and Vue screens are included.
+        </p>
+        <input id="url" name="url" type="url" inputmode="url" aria-describedby="url-hint"
+               placeholder="https://your-app.example.com" [ngModel]="url()" (ngModelChange)="url.set($event)">
+        <div class="chips" aria-label="Try an example">
+          <span>Try:</span>
+          <button type="button" (click)="useExample('https://www.gov.uk')">gov.uk</button>
+          <button type="button" (click)="useExample('https://excalidraw.com')">excalidraw.com (SPA)</button>
+          <button type="button" (click)="useExample('https://angular.dev')">angular.dev</button>
+        </div>
+        <button type="submit" class="primary" [disabled]="loading">
+          {{ loading ? 'Running audit…' : 'Run audit' }}
+        </button>
+        <p class="note" aria-live="polite">
+          {{ loading
+            ? 'Loading the page in a browser, waiting for JavaScript, then checking headings, alt text, labels, contrast, keyboard focus and ARIA. SPAs can take up to a minute.'
+            : 'The rendered check loads the page via Microlink. Nothing is stored except your audit report.' }}
+        </p>
+      </form>
+
+      <form *ngIf="mode() === 'paste'" (ngSubmit)="submitPaste()">
+        <label for="html">HTML to check</label>
+        <p class="hint" id="html-hint">
+          For localhost, login-walled apps, or a single Angular template. For a
+          full rendered audit: open DevTools, right-click the &lt;html&gt;
+          element, Copy → Copy outerHTML, then paste it here.
+        </p>
+        <textarea id="html" name="html" rows="7" aria-describedby="html-hint"
+                  [ngModel]="pastedHtml()" (ngModelChange)="pastedHtml.set($event)"
+                  placeholder="<app-root>…</app-root>  or a full rendered page"></textarea>
+        <label for="check-name">Name for this check <span class="optional">(optional)</span></label>
+        <input id="check-name" name="checkName" type="text"
+               placeholder="e.g. Beacon search template" maxlength="120" [ngModel]="checkName()" (ngModelChange)="checkName.set($event)">
+        <button type="submit" class="primary" [disabled]="loading">
+          {{ loading ? 'Running audit…' : 'Run audit' }}
+        </button>
+        <p class="note" aria-live="polite">
+          {{ loading
+            ? 'Checking your HTML against the same rules…'
+            : 'Pasted HTML is checked in your browser and only the report is kept.' }}
+        </p>
+      </form>
+
+      <p *ngIf="error" class="error" role="alert">{{ error }}</p>
+    </section>
+  

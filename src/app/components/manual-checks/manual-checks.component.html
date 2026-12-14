@@ -1,0 +1,19 @@
+    <section class="card" aria-labelledby="manual-heading">
+      <h2 id="manual-heading">✋ Manual checks automation can't do</h2>
+      <p class="muted" aria-live="polite">
+        Automated rules catch roughly a third of WCAG issues. Work through
+        these before calling a page accessible. {{ doneCount() }} of {{ items.length }} done.
+      </p>
+      <ul>
+        <li *ngFor="let item of items; let i = index">
+          <label [class.done]="done()[i]">
+            <input type="checkbox" [ngModel]="done()[i]" (ngModelChange)="toggle(i, $event)" [name]="'manual-' + i">
+            <span>
+              <strong>{{ item.title }}</strong>
+              <span class="detail">{{ item.detail }}</span>
+            </span>
+          </label>
+        </li>
+      </ul>
+    </section>
+  
