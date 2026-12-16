@@ -857,7 +857,11 @@ export class AuditService {
           angularFix: '<main><router-outlet /></main>',
         });
 
-      const skipLink = Array.from(doc.querySelectorAll('a[href^="#"]')).some(
+      // Microlink rewrites relative hrefs to absolute when extracting HTML
+      // (href="#main" comes back as href="https://example.com/#main"), so
+      // match any anchor whose href contains a fragment, not just ones
+      // starting with '#'.
+      const skipLink = Array.from(doc.querySelectorAll('a[href*="#"]')).some(
         (a) => /skip/i.test(a.textContent ?? ''),
       );
       check(skipLink, 'Skip-to-content link present');
