@@ -287,6 +287,12 @@ export class AuditService {
         // re-audit after fixing an issue returns the old page and the
         // same result. force bypasses the cache for a fresh render.
         force: 'true',
+        // Heavy SPAs (e.g. EBI/PDBe pages) can still be rendering when
+        // the default wait ends, returning an empty shell that then
+        // scores misleadingly. Wait for the network to settle, plus a
+        // short fixed pause for late client-side rendering.
+        waitUntil: 'networkidle2',
+        waitForTimeout: '2000',
         'data.html.attr': 'html',
       });
       // With a free Microlink key configured, keyed requests must go
@@ -1332,6 +1338,26 @@ export class AuditService {
             '<span role="img" [attr.aria-label]="ratingLabel">★★★★☆</span>',
         });
     });
+
+    // Empty-shell guard: if almost nothing was inspected, the page
+    // probably had not finished rendering when it was captured, and the
+    // score describes a blank shell rather than the real page. Say so
+    // in the report instead of presenting a misleading score.
+    const elementCount = doc.querySelectorAll('*').length;
+    if (!isFragment && elementCount < 30) {
+      add({
+        ruleId: 'render-shell',
+        title: 'Page may not have finished rendering',
+        severity: 'warning',
+        wcag: 'Audit coverage',
+        description:
+          `Only ${elementCount} elements were inspected, which suggests the page was still loading when it was captured. ` +
+          'Treat this score as unreliable and run the audit again — heavy single-page apps sometimes need a second attempt.',
+        evidence: `(${elementCount} elements inspected)`,
+        htmlFix: '<!-- Re-run the audit; if it persists, check the page loads without login or bot protection. -->',
+        angularFix: '<!-- Re-run the audit; if it persists, check the page loads without login or bot protection. -->',
+      });
+    }
 
     // Same scoring as the Muse Space: per-rule-group deductions, capped.
     const ruleGroups = new Map<string, { severity: Severity; count: number }>();
