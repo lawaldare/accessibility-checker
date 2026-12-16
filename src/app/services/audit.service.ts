@@ -272,6 +272,10 @@ export class AuditService {
         url: target,
         meta: 'false',
         prerender: 'true',
+        // Microlink caches responses for 24h by default; without this a
+        // re-audit after fixing an issue returns the old page and the
+        // same result. force bypasses the cache for a fresh render.
+        force: 'true',
         'data.html.attr': 'html',
       });
       // With a free Microlink key configured, keyed requests must go
