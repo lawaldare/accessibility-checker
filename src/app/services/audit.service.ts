@@ -177,15 +177,10 @@ function parseColor(value: string): [number, number, number] | null {
     yellow: [255, 255, 0],
   };
   if (named[v]) return named[v];
-  const hex = v.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/);
-  if (hex) {
-    const h =
-      hex[1].length === 3
-        ? hex[1]
-            .split('')
-            .map((c) => c + c)
-            .join('')
-        : hex[1];
+  const hex = v.match(/^#([0-9a-f]{3,8})$/);
+  if (hex && [3, 4, 6, 8].includes(hex[1].length)) {
+    let h = hex[1];
+    if (h.length <= 4) h = h.split('').map((c) => c + c).join('');
     return [
       parseInt(h.slice(0, 2), 16),
       parseInt(h.slice(2, 4), 16),
@@ -194,6 +189,22 @@ function parseColor(value: string): [number, number, number] | null {
   }
   const rgb = v.match(/^rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)/);
   if (rgb) return [Number(rgb[1]), Number(rgb[2]), Number(rgb[3])];
+  const hsl = v.match(
+    /^hsla?\(\s*(\d+(?:\.\d+)?)(?:deg)?[,\s]+(\d+(?:\.\d+)?)%[,\s]+(\d+(?:\.\d+)?)%/,
+  );
+  if (hsl) {
+    const h = (Number(hsl[1]) % 360) / 360;
+    const s = Number(hsl[2]) / 100;
+    const l = Number(hsl[3]) / 100;
+    const f = (n: number) => {
+      const k = (n + h * 12) % 12;
+      const a = s * Math.min(l, 1 - l);
+      return Math.round(
+        255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1))),
+      );
+    };
+    return [f(0), f(8), f(4)];
+  }
   return null;
 }
 
@@ -815,30 +826,242 @@ export class AuditService {
           '/* styles.css */\n:focus-visible { outline: 3px solid #ffbf47; outline-offset: 2px; }',
       });
 
-    doc.querySelectorAll<HTMLElement>('[style]').forEach((el) => {
-      const color = el.style.color ? parseColor(el.style.color) : null;
-      const bg = el.style.backgroundColor
-        ? parseColor(el.style.backgroundColor)
-        : null;
-      if (color && bg && (el.textContent ?? '').trim()) {
-        const ratio = contrastRatio(color, bg);
-        check(ratio >= 4.5);
-        if (ratio < 4.5)
-          add({
-            ruleId: 'contrast-inline',
-            title: `Low text contrast (${ratio.toFixed(2)}:1, needs 4.5:1)`,
-            severity: 'serious',
-            wcag: '1.4.3 Contrast (Minimum) (AA)',
-            description:
-              'Body text needs at least 4.5:1 contrast (3:1 for large text) so people with low vision can read it.',
-            evidence: snippet(el),
-            htmlFix:
-              '<p style="color:#1a1a1a;background:#ffffff">Readable text</p>',
-            angularFix:
-              '<p class="body-text">Readable text</p>\n/* .body-text { color:#1a1a1a; background:#fff; } */',
-          });
+    // --- Contrast: inline styles + stylesheet rules ---
+    // Parses <style> blocks (Microlink's rendered HTML includes them,
+    // including Angular's scoped component styles), then for each text
+    // element walks up its ancestors for the inherited colour and the
+    // effective background, and tests the pair.
+    // Honest limits: rightmost compound of each selector only (so
+    // ".footer p" matches any p, not just ones in .footer), no
+    // :not()/:is(), media-query rules are taken at face value,
+    // gradients/images make the background "unknown" and the element is
+    // skipped rather than passed, CSS variables resolved from
+    // :root/html/body only.
+    type Rgb = [number, number, number];
+    interface CssRule {
+      tag: string | null;
+      id: string | null;
+      classes: string[];
+      spec: number;
+      order: number;
+    }
+    const cssVars = new Map<string, string>();
+    const colorRules: (CssRule & { color: Rgb })[] = [];
+    const bgRules: (CssRule & { bg: Rgb | null })[] = []; // null = gradient/image
+    let pageBg: Rgb | null = null;
+    let ruleOrder = 0;
+
+    const resolveVar = (value: string): string => {
+      let out = value.trim();
+      for (let i = 0; i < 3; i++) {
+        const m = out.match(/var\(\s*(--[\w-]+)\s*(?:,\s*([^)]+))?\)/);
+        if (!m) break;
+        out = out.replace(m[0], (cssVars.get(m[1]) ?? m[2] ?? '').trim());
       }
-    });
+      return out.trim();
+    };
+
+    // Rightmost compound of a selector, Angular scoping stripped:
+    // ".footer[_ngcontent-x] > p[_ngcontent-x]" -> p, ".footer[_ngcontent-x]" -> .footer
+    // Pseudo-element rules (::before/::after/:before/:after) style a
+    // generated box, not the element's text, so they are skipped whole —
+    // otherwise ".timeline:before{background:linear-gradient(...)}" would
+    // make every descendant's background "unknown", and a caret's
+    // background would be mistaken for its sibling text's background.
+    const parseSelector = (sel: string): CssRule | null => {
+      if (/[()@%]/.test(sel)) return null; // :not()/:is(), @rules, keyframes
+      if (/::?[\w-]+/.test(sel.replace(/\[[^\]]*\]/g, ''))) {
+        const pseudo = sel.match(/::?([\w-]+)/)?.[1].toLowerCase();
+        if (pseudo && ['before', 'after', 'first-line', 'first-letter', 'selection', 'placeholder', 'marker'].includes(pseudo)) {
+          return null;
+        }
+      }
+      const compound = sel.split(/[\s>+~]+/).filter(Boolean).pop() ?? '';
+      const clean = compound.replace(/\[[^\]]*\]/g, '').replace(/::?[\w-]+/g, '');
+      if (!clean || clean === '*') return null;
+      const tag = clean.match(/^[a-z][a-z0-9-]*/i)?.[0].toLowerCase() ?? null;
+      const id = clean.match(/#([\w-]+)/)?.[1] ?? null;
+      const classes = Array.from(clean.matchAll(/\.([\w-]+)/g)).map((c) => c[1]);
+      if (!tag && !id && !classes.length) return null;
+      return {
+        tag, id, classes,
+        spec: (id ? 100 : 0) + classes.length * 10 + (tag ? 1 : 0),
+        order: ruleOrder++,
+      };
+    };
+
+    const bgColorOf = (value: string): Rgb | null | undefined => {
+      // undefined = transparent / no colour (keep walking up)
+      // null      = gradient or image (background unknown, skip element)
+      const v = resolveVar(value);
+      if (/gradient|url\(/i.test(v)) return null;
+      if (/transparent/i.test(v)) return undefined;
+      // Translucent layer (rgba with alpha < 1, or 4/8-digit hex with a
+      // non-opaque alpha): the real background is whatever shows through
+      // from behind, so keep walking up instead of treating the layer's
+      // RGB as an opaque colour. rgba(255,255,255,.035) is a faint tint
+      // over the page, not a white background.
+      const rgba = v.match(/rgba\(\s*\d+[\s,]+\d+[\s,]+\d+[\s,/]+([\d.]+%?)/i);
+      if (rgba && parseFloat(rgba[1]) < (rgba[1].includes('%') ? 100 : 1)) {
+        return undefined;
+      }
+      const hexAlpha = v.match(/#[0-9a-f]{4}\b|#[0-9a-f]{8}\b/i);
+      if (hexAlpha) {
+        const h = hexAlpha[0].slice(1);
+        const alpha = h.length === 4 ? h[3] + h[3] : h.slice(6, 8);
+        if (parseInt(alpha, 16) < 255) return undefined;
+      }
+      const token = v.match(
+        /#[0-9a-f]{3,8}\b|rgba?\([^)]*\)|hsla?\([^)]*\)|\b(?:white|black|red|green|blue|gray|grey|silver|yellow)\b/i,
+      );
+      return token ? parseColor(token[0]) ?? undefined : undefined;
+    };
+
+    // Strip comments and @media/@supports wrappers so nested rules parse
+    // as ordinary rules (media conditions are taken at face value).
+    const flatCss = styleText
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/@(media|supports)[^{]*\{/g, '');
+    const styleBlocks = Array.from(flatCss.matchAll(/([^{}]+)\{([^{}]*)\}/g));
+    // Pass 1: CSS variables, so order in the stylesheet does not matter.
+    for (const block of styleBlocks) {
+      const selectors = block[1].split(',').map((s) => s.trim());
+      const lastCompound = (s: string) =>
+        s.split(/[\s>+~]+/).filter(Boolean).pop() ?? '';
+      if (selectors.some((s) => /^(:root|html|body)$/i.test(lastCompound(s)))) {
+        for (const v of block[2].matchAll(/(--[\w-]+)\s*:\s*([^;]+);?/g)) {
+          cssVars.set(v[1], v[2].trim());
+        }
+      }
+    }
+    // Pass 2: colour and background rules.
+    for (const block of styleBlocks) {
+      const selectors = block[1].split(',').map((s) => s.trim());
+      const decls = block[2];
+      const colorDecl = decls.match(/(?:^|;)\s*color\s*:\s*([^;!]+)/i);
+      const bgDecl = decls.match(/(?:^|;)\s*background(?:-color)?\s*:\s*([^;!]+)/i);
+      for (const sel of selectors) {
+        if (/^(body|html)$/i.test(sel.split(/[\s>+~]+/).filter(Boolean).pop() ?? '') && bgDecl) {
+          const bg = bgColorOf(bgDecl[1]);
+          if (bg) pageBg = bg;
+        }
+        const rule = parseSelector(sel);
+        if (!rule) continue;
+        if (colorDecl) {
+          const color = parseColor(resolveVar(colorDecl[1]));
+          if (color) colorRules.push({ ...rule, color });
+        }
+        if (bgDecl) {
+          const bg = bgColorOf(bgDecl[1]);
+          if (bg !== undefined) bgRules.push({ ...rule, bg });
+        }
+      }
+    }
+
+    const matchesRule = (rule: CssRule, el: Element): boolean =>
+      (!rule.tag || rule.tag === el.tagName.toLowerCase()) &&
+      (!rule.id || rule.id === el.id) &&
+      rule.classes.every((c) => el.classList.contains(c));
+
+    const bestRule = <T extends CssRule>(rules: T[], el: Element): T | null =>
+      rules
+        .filter((r) => matchesRule(r, el))
+        .sort((a, b) => a.spec - b.spec || a.order - b.order)
+        .pop() ?? null;
+
+    const inheritedColor = (el: Element): Rgb | null => {
+      let bareTagFallback: Rgb | null = null;
+      for (let n: Element | null = el; n; n = n.parentElement) {
+        const inline = (n as HTMLElement).style?.color;
+        if (inline) {
+          const c = parseColor(inline);
+          if (c) return c;
+        }
+        const rule = bestRule(colorRules, n);
+        if (rule) {
+          // A bare-tag rule (e.g. "span{color:...}") is weaker evidence
+          // than a class rule on an ancestor the text inherits from —
+          // it often comes from a descendant selector we truncated.
+          // Remember it, but keep walking up for something stronger.
+          if (!rule.id && !rule.classes.length && n !== el.ownerDocument.body) {
+            bareTagFallback ??= rule.color;
+          } else {
+            return rule.color;
+          }
+        }
+      }
+      return bareTagFallback;
+    };
+
+    const effectiveBg = (el: Element): Rgb | null => {
+      let bareTagFallback: Rgb | null | undefined;
+      for (let n: Element | null = el; n; n = n.parentElement) {
+        const inline = (n as HTMLElement).style?.backgroundColor;
+        if (inline) {
+          const c = parseColor(inline);
+          if (c) return c;
+        }
+        const rule = bestRule(bgRules, n);
+        if (rule) {
+          if (!rule.id && !rule.classes.length && n !== el.ownerDocument.body) {
+            bareTagFallback ??= rule.bg;
+          } else {
+            return rule.bg; // null = gradient/image, unknown
+          }
+        }
+      }
+      if (bareTagFallback !== undefined && !pageBg) return bareTagFallback;
+      // No resolvable background: return null so the element is skipped
+      // rather than tested against an assumed white (which manufactures
+      // failures on dark sites).
+      return pageBg;
+    };
+
+    // One check and at most one issue per colour pair, however many
+    // elements use it — otherwise passed-check counts balloon.
+    const seenPairs = new Set<string>();
+    const reportContrast = (el: Element, fg: Rgb, bg: Rgb) => {
+      const key = `${fg.join(',')}|${bg.join(',')}`;
+      if (seenPairs.has(key)) return;
+      seenPairs.add(key);
+      const ratio = contrastRatio(fg, bg);
+      check(ratio >= 4.5, ratio >= 4.5 ? 'Text contrast meets AA' : undefined);
+      if (ratio >= 4.5) return;
+      add({
+        ruleId: 'contrast-inline',
+        title: `Low text contrast (${ratio.toFixed(2)}:1, needs 4.5:1)`,
+        severity: 'serious',
+        wcag: '1.4.3 Contrast (Minimum) (AA)',
+        description: 'Body text needs at least 4.5:1 contrast (3:1 for large text) so people with low vision can read it.',
+        evidence: snippet(el),
+        htmlFix: '<p style="color:#1a1a1a;background:#ffffff">Readable text</p>',
+        angularFix: '<p class="body-text">Readable text</p>\n/* .body-text { color:#1a1a1a; background:#fff; } */',
+      });
+    };
+
+    doc
+      .querySelectorAll(
+        'p, span, a, li, td, th, label, h1, h2, h3, h4, h5, h6, button, div,' +
+          'footer, header, main, section, article, nav, aside, figcaption,' +
+          'blockquote, caption, dt, dd, summary',
+      )
+      .forEach((el) => {
+        // Screen-reader-only text is not rendered visually; contrast
+        // does not apply to it.
+        if (
+          el.classList.contains('visually-hidden') ||
+          el.classList.contains('sr-only')
+        ) {
+          return;
+        }
+        const ownText = Array.from(el.childNodes).some(
+          (n) => n.nodeType === 3 && (n.textContent ?? '').trim().length > 1,
+        );
+        if (!ownText) return;
+        const fg = inheritedColor(el);
+        const bg = effectiveBg(el);
+        if (fg && bg) reportContrast(el, fg, bg);
+      });
 
     // --- Landmarks / skip link (full pages) ---
     if (!isFragment) {
@@ -1109,35 +1332,6 @@ export class AuditService {
             '<span role="img" [attr.aria-label]="ratingLabel">★★★★☆</span>',
         });
     });
-
-    // Stylesheet contrast: simple rules with both color and background
-    const ruleRe = /([^{}]+)\{([^{}]*)\}/g;
-    let m: RegExpExecArray | null;
-    while ((m = ruleRe.exec(styleText)) !== null) {
-      const body = m[2];
-      const colorMatch = body.match(/(?:^|;)\s*color\s*:\s*([^;!]+)/i);
-      const bgMatch = body.match(/background(?:-color)?\s*:\s*([^;!]+)/i);
-      if (!colorMatch || !bgMatch) continue;
-      const fg = parseColor(colorMatch[1]);
-      const bg = parseColor(bgMatch[1].trim().split(/\s+/)[0]);
-      if (!fg || !bg) continue;
-      const ratio = contrastRatio(fg, bg);
-      check(ratio >= 4.5, 'Stylesheet text contrast meets AA');
-      if (ratio < 4.5)
-        add({
-          ruleId: 'contrast-inline',
-          title: `Low stylesheet contrast (${ratio.toFixed(2)}:1, needs 4.5:1)`,
-          severity: 'serious',
-          wcag: '1.4.3 Contrast (Minimum) (AA)',
-          description:
-            'Body text needs at least 4.5:1 contrast (3:1 for large text). This pair is defined in the page CSS.',
-          evidence: `${m[1].trim()} { color: ${colorMatch[1].trim()}; background: ${bgMatch[1].trim()}; }`,
-          htmlFix:
-            '/* darken the text or lighten the background until ratio ≥ 4.5:1 */',
-          angularFix:
-            '/* adjust the component SCSS colour tokens until ratio ≥ 4.5:1 */',
-        });
-    }
 
     // Same scoring as the Muse Space: per-rule-group deductions, capped.
     const ruleGroups = new Map<string, { severity: Severity; count: number }>();
